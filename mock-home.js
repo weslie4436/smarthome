@@ -1,0 +1,89 @@
+// 示範資料來源：還沒接保險庫前，畫面先吃這份。
+// 介面與之後的真實來源相同：load() / send(id, change) / runScene(id)。
+// 房間分配是猜的，接上真實資料後以後端設定為準。
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const clone = (x) => JSON.parse(JSON.stringify(x));
+
+const HOME = {
+  rooms: [
+    { id: 'living', name: '客廳', climate: { temp: 26.4, humidity: 63 }, size: 'wide' },
+    { id: 'master', name: '主臥', climate: { temp: 25.1, humidity: 58 } },
+    { id: 'room2', name: '次臥', climate: { temp: 25.8, humidity: 60 } },
+    { id: 'laundry', name: '洗衣間', climate: null },
+  ],
+  devices: [
+    { id: 'ac-living', name: '客廳冷氣', kind: 'ac', room: 'living', online: true,
+      state: { power: true, temp: 26, mode: 'cool', fan: 'auto' } },
+    { id: 'dehum', name: '除濕機', kind: 'dehumidifier', room: 'living', online: true,
+      state: { power: true, target: 55, humidity: 63, mode: 'auto', fan: 'low', tankFull: false } },
+    { id: 'ac-master', name: '主臥冷氣', kind: 'ac', room: 'master', online: true,
+      state: { power: false, temp: 26, mode: 'cool', fan: 'low' } },
+    { id: 'purifier', name: '空氣清淨機', kind: 'purifier', room: 'master', online: true,
+      state: { power: true, mode: 'normal', fanGear: 1, childLock: false, pm25: 1 } },
+    { id: 'ac-room2', name: '次臥冷氣', kind: 'ac', room: 'room2', online: true,
+      state: { power: false, temp: 25, mode: 'cool', fan: 'auto' } },
+    { id: 's10', name: '掃拖機器人', kind: 'vacuumMop', room: 'room2', online: false,
+      state: { status: 'offline', battery: 100, waterBase: 92, cleanMode: 'sweep_mop', fanLevel: 2, waterLevel: 1, times: 1 } },
+    { id: 'k10', name: '掃地機器人', kind: 'vacuum', room: 'living', online: true,
+      state: { status: 'docked', battery: 100, suction: 1 } },
+    { id: 'washtower', name: 'WashTower', kind: 'washtower', room: 'laundry', online: true,
+      state: {
+        remoteStart: false,
+        washer: { name: '洗衣', state: 'running', course: '標準洗', remaining: 42 },
+        dryer: { name: '烘衣', state: 'idle', course: '—', remaining: 0 },
+      } },
+  ],
+  scenes: [
+    { id: 'leave', name: '出門', detail: '冷氣全關、清淨機自動、掃地機開掃' },
+    { id: 'home', name: '回家', detail: '客廳冷氣 26° 冷氣' },
+    { id: 'sleep', name: '就寢', detail: '主臥冷氣 26°、清淨機睡眠' },
+    { id: 'clean', name: '全屋清掃', detail: '兩台掃地機一起出動' },
+  ],
+};
+
+const SCENES = {
+  leave: [['ac-living', { power: false }], ['ac-master', { power: false }], ['ac-room2', { power: false }],
+    ['purifier', { power: true, mode: 'auto' }], ['k10', { action: 'start' }], ['s10', { action: 'start' }]],
+  home: [['ac-living', { power: true, temp: 26, mode: 'cool' }]],
+  sleep: [['ac-master', { power: true, temp: 26, mode: 'cool', fan: 'low' }], ['purifier', { power: true, mode: 'sleep' }]],
+  clean: [['k10', { action: 'start' }], ['s10', { action: 'start' }]],
+};
+
+function apply(device, change) {
+  const s = device.state;
+  if (!device.online) throw new Error(`${device.name}目前離線`);
+  if (change.action) {
+    const next = { start: 'cleaning', stop: 'paused', dock: 'returning', laundryStart: 'running', laundryStop: 'paused' }[change.action];
+    if (change.unit) s[change.unit].state = next;
+    else s.status = next;
+    return;
+  }
+  Object.assign(s, change);
+}
+
+export function createMockHome() {
+  const home = clone(HOME);
+  const find = (id) => home.devices.find((d) => d.id === id);
+  return {
+    label: '示範資料',
+    async load() {
+      await wait(350);
+      return clone(home);
+    },
+    async send(id, change) {
+      await wait(450 + Math.random() * 450);
+      const d = find(id);
+      apply(d, change);
+      return clone(d);
+    },
+    async runScene(id) {
+      await wait(800);
+      const failed = [];
+      for (const [devId, change] of SCENES[id] || []) {
+        try { apply(find(devId), change); } catch (e) { failed.push(e.message); }
+      }
+      return { home: clone(home), failed };
+    },
+  };
+}

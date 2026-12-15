@@ -1,0 +1,286 @@
+/* 家：磨石子地板＋平面圖牆線。牆線是這個畫面的招牌，其他保持安靜。 */
+:root {
+  --floor: #E4E6E0;
+  --chip-a: #BCC1B7;
+  --chip-b: #93A69D;
+  --chip-c: #D6C7A6;
+  --wall: #1F2B2A;
+  --surface: #F6F7F3;
+  --surface-2: #ECEEE8;
+  --teal: #2C6E6A;
+  --teal-soft: #D3E3DE;
+  --amber: #E2A03F;
+  --alert: #C2452D;
+  --ink: #1F2B2A;
+  --muted: #65716D;
+  --line: #CDD2CA;
+  --num: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --body: -apple-system, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  --radius: 10px;
+  --wall-w: 4px;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 15px;
+  line-height: 1.45;
+  background-color: var(--floor);
+  /* 磨石子：三種碎石大小不同、週期錯開，避免看出重複 */
+  background-image:
+    radial-gradient(circle at 30% 40%, var(--chip-a) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at 70% 20%, var(--chip-b) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 50% 75%, var(--chip-c) 0 2.2px, transparent 2.8px),
+    radial-gradient(circle at 15% 85%, var(--chip-a) 0 1px, transparent 1.5px);
+  background-size: 37px 41px, 53px 47px, 71px 67px, 29px 31px;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+
+.app {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* 不讓橫向捲動的場景列把整頁撐寬 */
+  gap: 22px;
+}
+
+/* ---------- 頂列 ---------- */
+.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.top-title { display: flex; align-items: baseline; gap: 12px; }
+.top h1 { margin: 0; font-size: 40px; line-height: 1; font-weight: 800; letter-spacing: 0.02em; }
+.top-date { margin: 0; color: var(--muted); font-family: var(--num); font-size: 19px; font-weight: 500; letter-spacing: 0.03em; }
+.link {
+  margin: 0; display: inline-flex; align-items: center; gap: 7px;
+  padding: 5px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line);
+  font-size: 13px; color: var(--muted); white-space: nowrap;
+}
+.link-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.link[data-state="ok"] .link-dot { background: var(--teal); }
+.link[data-state="demo"] .link-dot { background: var(--amber); }
+.link[data-state="down"] .link-dot { background: var(--alert); }
+
+.eyebrow { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.18em; color: var(--muted); }
+
+/* ---------- 場景 ---------- */
+.scene-row { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; padding: 6px; margin: -6px; }
+.scene-row::-webkit-scrollbar { display: none; }
+.scene {
+  flex: 0 0 auto; min-width: 104px; text-align: left;
+  padding: 10px 14px; border-radius: var(--radius);
+  background: var(--surface); border: 1px solid var(--line);
+}
+.scene b { display: block; font-size: 16px; }
+.scene span { display: block; font-size: 12px; color: var(--muted); max-width: 15em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- 平面圖 ---------- */
+.plan {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--wall-w);
+  background: var(--wall);
+  border: var(--wall-w) solid var(--wall);
+  border-radius: 6px;
+}
+.room {
+  position: relative;
+  min-height: 112px;
+  padding: 12px 14px 12px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--surface);
+  text-align: left;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  transition: background-color .15s ease;
+}
+.room.wide { grid-column: span 2; }
+.room-all { background: var(--surface-2); }
+.room[aria-pressed="true"] { background: var(--teal-soft); }
+.room[aria-pressed="true"]::after {
+  /* 選中的房間：門口缺一角，像平面圖上的門 */
+  content: ''; position: absolute; left: -4px; bottom: 18px; width: 4px; height: 26px; background: var(--teal);
+}
+.room-name { font-size: 15px; font-weight: 700; }
+.room-climate { align-self: end; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; white-space: nowrap; }
+.room-temp { font-family: var(--num); font-size: 38px; line-height: 1; font-weight: 600; }
+.room-temp small { font-size: 20px; }
+.room-hum { font-family: var(--num); font-size: 19px; color: var(--muted); font-weight: 500; }
+.room-nosensor { align-self: end; font-size: 13px; color: var(--muted); }
+.room-dots { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; min-height: 8px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.dot.on { background: var(--amber); }
+.dot.alert { background: var(--alert); }
+.dot.offline { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
+
+/* ---------- 裝置卡 ---------- */
+.devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; }
+.dev {
+  display: flex; align-items: stretch;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  overflow: hidden;
+}
+.dev.is-offline { opacity: .62; }
+.dev-main {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px;
+  padding: 12px 12px 12px 14px; background: none; border: 0; text-align: left;
+}
+.dev-icon {
+  flex: 0 0 40px; height: 40px; border-radius: 9px; display: grid; place-items: center;
+  background: var(--surface-2); color: var(--muted);
+}
+.dev.is-running .dev-icon { background: #F6E3C1; color: #8A5A12; }
+.dev.is-alert .dev-icon { background: #F3D3CB; color: var(--alert); }
+.dev-icon svg { width: 24px; height: 24px; }
+.dev-text { min-width: 0; }
+.dev-name { display: block; font-weight: 700; font-size: 16px; }
+.dev-sum { display: block; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dev.is-alert .dev-sum { color: var(--alert); font-weight: 700; }
+.dev-power {
+  flex: 0 0 64px; border: 0; border-left: 1px solid var(--line); background: none;
+  display: grid; place-items: center;
+}
+.power-pill {
+  width: 38px; height: 22px; border-radius: 999px; background: var(--line); position: relative; transition: background-color .15s;
+}
+.power-pill::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s;
+}
+.dev-power[aria-pressed="true"] .power-pill { background: var(--teal); }
+.dev-power[aria-pressed="true"] .power-pill::after { transform: translateX(16px); }
+
+.devices-empty { color: var(--muted); padding: 18px 4px; }
+
+/* ---------- 忙碌：按下立刻變，不等回應 ---------- */
+.is-busy { position: relative; pointer-events: none; }
+.is-busy::before {
+  content: ''; position: absolute; inset: 0; z-index: 1;
+  background: linear-gradient(90deg, transparent, rgba(226,160,63,.28), transparent);
+  background-size: 200% 100%; animation: sweep 0.9s linear infinite;
+}
+@keyframes sweep { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* ---------- 操作卡 ---------- */
+.sheet-backdrop { position: fixed; inset: 0; background: rgba(31,43,42,.42); z-index: 20; }
+.sheet {
+  position: fixed; z-index: 21; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(520px, calc(100vw - 32px)); max-height: min(86vh, 720px); overflow: auto;
+  background: var(--surface); border-radius: 16px; border: var(--wall-w) solid var(--wall);
+  padding: 18px 20px 22px;
+  overscroll-behavior: contain;
+}
+.sheet-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.sheet-head .dev-icon { flex-basis: 44px; height: 44px; }
+.sheet-title { margin: 0; font-size: 20px; }
+.sheet-sub { margin: 0; font-size: 13px; color: var(--muted); }
+.sheet-close { margin-left: auto; border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 6px 12px; }
+
+.readings { display: flex; gap: 22px; margin: 4px 0 16px; }
+.reading b { display: block; font-family: var(--num); font-size: 34px; line-height: 1; font-weight: 600; }
+.reading b small { font-size: 16px; color: var(--muted); margin-left: 2px; }
+.reading span { font-size: 12px; color: var(--muted); }
+
+.ctl { margin: 0 0 16px; }
+.ctl-label { display: block; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 6px; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg button, .act, .stepper button, .toggle {
+  min-height: 42px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface-2);
+}
+.seg button[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: #fff; font-weight: 700; }
+.seg button:disabled, .act:disabled, .stepper button:disabled { opacity: .4; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.act { font-weight: 700; }
+.act.primary { background: var(--wall); border-color: var(--wall); color: #fff; }
+.stepper { display: flex; align-items: center; gap: 14px; }
+.stepper button { width: 52px; padding: 0; font-size: 22px; line-height: 1; }
+.stepper output { font-family: var(--num); font-size: 40px; font-weight: 600; min-width: 2.6em; text-align: center; line-height: 1; }
+.toggle { display: inline-flex; align-items: center; gap: 10px; }
+.toggle[aria-pressed="true"] .power-pill { background: var(--teal); }
+.toggle[aria-pressed="true"] .power-pill::after { transform: translateX(16px); }
+.big-power { width: 100%; justify-content: space-between; font-weight: 700; min-height: 50px; }
+.note { margin: 16px 0 0; padding: 10px 12px; font-size: 13px; color: var(--muted); background: var(--surface-2); border-radius: 8px; }
+.is-disabled-group { opacity: .45; }
+
+.laundry { display: grid; gap: 10px; }
+.unit { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; align-items: center; gap: 14px; }
+.unit-name { font-weight: 700; min-width: 3em; }
+.unit-state { color: var(--muted); font-size: 13px; }
+.unit-time { margin-left: auto; font-family: var(--num); font-size: 30px; font-weight: 600; }
+.unit-time small { font-size: 15px; color: var(--muted); }
+
+/* ---------- 提示 ---------- */
+.toast {
+  position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px);
+  background: var(--wall); color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px;
+  opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 40; max-width: calc(100vw - 32px);
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+.pad-hint {
+  position: fixed; right: 12px; bottom: 12px; z-index: 30; display: flex; gap: 12px; align-items: center;
+  background: rgba(31,43,42,.88); color: #fff; font-size: 12px; padding: 6px 10px; border-radius: 8px;
+}
+.pad-hint kbd { font-family: var(--num); font-size: 13px; background: #fff; color: var(--wall); border-radius: 4px; padding: 0 5px; margin-right: 3px; }
+
+/* ---------- 焦點：觸控看不到，鍵盤／手把一定看得到 ---------- */
+:focus { outline: none; }
+:focus-visible, .nav-focus {
+  outline: 3px solid var(--amber) !important; outline-offset: 2px; position: relative; z-index: 2;
+}
+
+/* 卡片會裁掉外框，卡內的按鈕把焦點框畫在內側 */
+.dev :focus-visible, .dev .nav-focus { outline-offset: -3px; }
+
+/* ---------- 手機直向：操作卡從底部升起 ---------- */
+@media (max-width: 640px) {
+  .app { gap: 18px; }
+  .plan { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .room.wide { grid-column: span 2; }
+  .room { min-height: 98px; }
+  .devices { grid-template-columns: 1fr; }
+  .sheet {
+    top: auto; bottom: 0; left: 0; transform: none; width: 100%;
+    max-height: 82dvh; border-radius: 18px 18px 0 0; border-width: var(--wall-w) 0 0;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ---------- 掌機橫向（矮螢幕）：左邊平面圖，右邊裝置 ---------- */
+@media (orientation: landscape) and (max-height: 520px) {
+  .app {
+    max-width: none; height: 100dvh; padding-top: 10px; padding-bottom: 10px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    grid-template-rows: auto auto 1fr;
+    gap: 10px 16px;
+  }
+  .top { grid-column: 1; }
+  .top h1 { font-size: 28px; }
+  .scenes { grid-column: 1; }
+  .plan-wrap { grid-column: 1; min-height: 0; }
+  .devices-wrap { grid-column: 2; grid-row: 1 / span 3; min-height: 0; overflow: auto; padding: 6px; margin: -6px; }
+  .eyebrow { margin-bottom: 5px; }
+  .scene { min-width: 0; padding: 6px 10px; }
+  .scene span { display: none; }
+  .room { min-height: 74px; padding: 8px 10px; }
+  .room-temp { font-size: 28px; }
+  .room-hum { font-size: 16px; }
+  .devices { grid-template-columns: 1fr; gap: 6px; }
+  .dev-main { padding: 8px 10px; }
+  .dev-icon { flex-basis: 34px; height: 34px; }
+  .sheet { max-height: 94vh; padding: 12px 16px 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

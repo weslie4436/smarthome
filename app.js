@@ -1,14 +1,25 @@
-import { KINDS, VACUUM_STATUS, LAUNDRY_STATE } from './home-model.js?v=1';
-import { ICONS } from './icons.js?v=1';
-import { setupNav } from './nav.js?v=1';
-import { createMockHome } from './mock-home.js?v=1';
+import { KINDS, VACUUM_STATUS, LAUNDRY_STATE } from './home-model.js?v=2';
+import { ICONS } from './icons.js?v=2';
+import { setupNav } from './nav.js?v=2';
+import { createMockHome } from './mock-home.js?v=2';
+import { createVaultHome } from './vault-home.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const enc = (v) => esc(JSON.stringify(v));
 
-// 之後接保險庫時，只換這一行的來源
-const source = createMockHome();
+// 入口鑰匙：網址的 ?k= 或 #k= 優先，記在這台裝置。網址不清掉，加入主畫面時才帶得走。
+const KEY_STORE = 'smarthome.key';
+function readKey() {
+  const fromUrl = new URLSearchParams(location.search).get('k') || new URLSearchParams(location.hash.slice(1)).get('k');
+  if (fromUrl) localStorage.setItem(KEY_STORE, fromUrl);
+  return fromUrl || localStorage.getItem(KEY_STORE) || '';
+}
+const homeKey = readKey();
+const origin = (window.VAULT_ORIGIN || '').replace(/\/$/, '');
+// 有隧道網址又有鑰匙才連家裡；否則顯示示範資料
+const source = origin && homeKey ? createVaultHome(origin, homeKey) : createMockHome();
+const POLL_MS = 45000;
 
 const ui = {
   home: null,
@@ -80,7 +91,7 @@ function renderPlan() {
     const c = r.climate;
     const climate = c
       ? `<span class="room-climate"><span class="room-temp">${c.temp.toFixed(1)}<small>°</small></span><span class="room-hum">${c.humidity}%</span></span>`
-      : '<span class="room-nosensor">沒有感測器</span>';
+      : `<span class="room-nosensor">${esc(r.climateNote || '沒有感測器')}</span>`;
     return `
       <button class="room ${r.size === 'wide' ? 'wide' : ''}" data-nav data-nav-id="room-${esc(r.id)}" data-act="room" data-id="${esc(r.id)}" aria-pressed="${ui.room === r.id}">
         <span class="room-name">${esc(r.name)}</span>
@@ -331,16 +342,43 @@ setupNav({
   hintEl: $('pad-hint'),
 });
 
-// ---------- 開始 ----------
+// ---------- 開始與輪詢 ----------
+function showProblem(msg) {
+  $('devices').innerHTML = `<p class="devices-empty">${esc(msg)}</p>`;
+}
+
+let loading = false;
+async function refresh() {
+  if (loading || document.hidden) return;
+  if (ui.pending.size || document.querySelector('.is-busy')) return; // 正在操作就不要蓋掉畫面
+  loading = true;
+  try {
+    const home = await source.load();
+    ui.home = home;
+    setLink(source.live ? 'ok' : 'demo', source.live ? '已連到家裡' : '示範資料');
+    renderAll();
+  } catch (e) {
+    // 失敗就留著上一屏，只換狀態燈
+    if (e.status === 401) setLink('down', '入口鑰匙不對');
+    else setLink('down', '連不到家裡');
+    if (!ui.home) {
+      showProblem(e.status === 401
+        ? '入口鑰匙不對。請用家裡給的連結重新打開。'
+        : '連不到家裡。電腦可能關機，或連線正在重開，稍後會自動再試。');
+    }
+  } finally {
+    loading = false;
+  }
+}
+
 async function start() {
   renderDate();
   setInterval(renderDate, 30000);
-  try {
-    ui.home = await source.load();
-    setLink(source.label === '示範資料' ? 'demo' : 'ok', source.label);
-    renderAll();
-  } catch (e) {
-    setLink('down', '連不到家裡');
+  setLink('', source.live ? '連線中' : '示範資料');
+  await refresh();
+  if (source.live) {
+    setInterval(refresh, POLL_MS);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
   }
 }
 start();

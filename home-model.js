@@ -77,7 +77,7 @@ export const KINDS = {
         ['dock', '回充電座', (s) => s.status !== 'docked' && s.status !== 'returning'],
       ] },
       { type: 'segment', key: 'cleanMode', label: '清掃方式', options: [
-        ['sweep', '只掃'], ['mop', '只拖'], ['sweep_mop', '邊掃邊拖'],
+        ['sweep', '只掃'], ['sweep_mop', '邊掃邊拖'],
       ] },
       { type: 'segment', key: 'fanLevel', label: '吸力', options: [[1, '1'], [2, '2'], [3, '3'], [4, '4']] },
       { type: 'segment', key: 'waterLevel', label: '水量', showIf: (s) => s.cleanMode !== 'sweep', options: [[1, '少'], [2, '多']] },
@@ -114,6 +114,9 @@ export const KINDS = {
 };
 
 export const VACUUM_STATUS = {
+  idle: '待命',
+  remote: '遙控中',
+  dustCollecting: '集塵中',
   docked: '在充電座',
   charging: '充電中',
   cleaning: '清掃中',

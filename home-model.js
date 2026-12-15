@@ -46,7 +46,7 @@ export const KINDS = {
     hasPower: false,
     summary: (s) => `${VACUUM_STATUS[s.status] || s.status} ・ 電量 ${s.battery}%`,
     running: (s) => s.status === 'cleaning' || s.status === 'returning',
-    readings: (s) => [{ label: '電量', value: s.battery, unit: '%' }],
+    readings: (s) => [{ label: '電量', value: s.battery, unit: '%', max: 100 }],
     controls: [
       { type: 'actions', label: '動作', items: [
         ['start', '開始清掃', (s) => s.status !== 'cleaning'],
@@ -66,8 +66,8 @@ export const KINDS = {
     summary: (s) => `${VACUUM_STATUS[s.status] || s.status} ・ 電量 ${s.battery}%`,
     running: (s) => s.status === 'cleaning' || s.status === 'returning',
     readings: (s) => [
-      { label: '電量', value: s.battery, unit: '%' },
-      { label: '水箱座電量', value: s.waterBase, unit: '%' },
+      { label: '電量', value: s.battery, unit: '%', max: 100 },
+      { label: '水箱座電量', value: s.waterBase, unit: '%', max: 100 },
     ],
     note: '指定房間清掃與地圖只能在 SwitchBot App 設定。',
     controls: [

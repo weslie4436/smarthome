@@ -5,7 +5,7 @@
 const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const PAD_KEY = 'smarthome.padConfirm';
 
-export function setupNav({ scope, onBack, onShoulder, hintEl }) {
+export function setupNav({ scope, onBack, onShoulder, onMove = () => {}, hintEl }) {
   let usingPad = false;
 
   function candidates() {
@@ -15,6 +15,32 @@ export function setupNav({ scope, onBack, onShoulder, hintEl }) {
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0;
     });
+  }
+
+  // 斜放的立體元件（data-nav-point）外框很大又互相重疊，改用中心點當作它的位置
+  function navRect(el) {
+    const r = el.getBoundingClientRect();
+    if (!el.hasAttribute('data-nav-point')) return r;
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    return { left: x, right: x, top: y, bottom: y, width: 0, height: 0 };
+  }
+
+  function scroller(el) {
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const s = getComputedStyle(p);
+      if (/(auto|scroll)/.test(s.overflowY + s.overflowX)) return p;
+    }
+    return null;
+  }
+
+  // 捲動清單裡、目前被捲到看不見的項目，只能從同一個清單裡走過去（避免從別欄跳進看不見的地方）
+  function reachable(el, cur) {
+    const box = scroller(el);
+    if (!box || box === scroller(cur)) return true;
+    const r = el.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    return r.bottom > b.top + 4 && r.top < b.bottom - 4 && r.right > b.left + 4 && r.left < b.right - 4;
   }
 
   function focusEl(el, fromPad) {
@@ -28,21 +54,25 @@ export function setupNav({ scope, onBack, onShoulder, hintEl }) {
     const list = candidates();
     if (!list.length) return;
     const cur = list.includes(document.activeElement) ? document.activeElement : null;
-    if (!cur) { focusEl(list[0], fromPad); return; }
+    if (!cur) { focusEl(list.find((el) => el.hasAttribute('data-nav-start')) || list[0], fromPad); onMove(); return; }
     const [dx, dy] = DIRS[dir];
-    const a = cur.getBoundingClientRect();
+    const a = navRect(cur);
     const ax = a.left + a.width / 2;
     const ay = a.top + a.height / 2;
     let best = null;
     let bestScore = Infinity;
     for (const el of list) {
-      if (el === cur) continue;
-      const b = el.getBoundingClientRect();
+      if (el === cur || !reachable(el, cur)) continue;
+      const b = navRect(el);
       // 用邊緣判斷「在那個方向」，避免大小不同的元件互相跳不到
-      const ahead = dx > 0 ? b.left >= a.right - 4 : dx < 0 ? b.right <= a.left + 4 : dy > 0 ? b.top >= a.bottom - 4 : b.bottom <= a.top + 4;
-      if (!ahead) continue;
       const bx = b.left + b.width / 2;
       const by = b.top + b.height / 2;
+      // 外框稍微重疊（斜放的面板會把較近的一端畫大）時，中心點明顯超過也算
+      const half = dx ? Math.min(a.width, b.width) / 2 : Math.min(a.height, b.height) / 2;
+      const pass = dx > 0 ? bx - ax : dx < 0 ? ax - bx : dy > 0 ? by - ay : ay - by;
+      const edge = dx > 0 ? b.left >= a.right - 4 : dx < 0 ? b.right <= a.left + 4 : dy > 0 ? b.top >= a.bottom - 4 : b.bottom <= a.top + 4;
+      const ahead = edge || (half > 0 && pass > half);
+      if (!ahead) continue;
       const main = dx ? Math.abs(bx - ax) : Math.abs(by - ay);
       // 橫移時看垂直有沒有重疊，有重疊就不罰
       const overlap = dx ? Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) : Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
@@ -50,7 +80,7 @@ export function setupNav({ scope, onBack, onShoulder, hintEl }) {
       const score = main + side * 2.5;
       if (score < bestScore) { bestScore = score; best = el; }
     }
-    if (best) focusEl(best, fromPad);
+    if (best) { focusEl(best, fromPad); onMove(); }
   }
 
   function activate() {

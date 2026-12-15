@@ -1,12 +1,14 @@
-import { KINDS, VACUUM_STATUS, LAUNDRY_STATE } from './home-model.js?v=2';
-import { ICONS } from './icons.js?v=2';
-import { setupNav } from './nav.js?v=2';
-import { createMockHome } from './mock-home.js?v=2';
-import { createVaultHome } from './vault-home.js?v=2';
+import { KINDS, VACUUM_STATUS, LAUNDRY_STATE } from './home-model.js?v=3';
+import { ICONS } from './icons.js?v=3';
+import { setupNav } from './nav.js?v=3';
+import { sfx } from './sfx.js?v=3';
+import { createMockHome } from './mock-home.js?v=3';
+import { createVaultHome } from './vault-home.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const enc = (v) => esc(JSON.stringify(v));
+const pad2 = (n) => String(n).padStart(2, '0');
 
 // 入口鑰匙：網址的 ?k= 或 #k= 優先，記在這台裝置。網址不清掉，加入主畫面時才帶得走。
 const KEY_STORE = 'smarthome.key';
@@ -35,12 +37,14 @@ const isRunning = (d) => d.online && kindOf(d).running(d.state);
 const isAlert = (d) => d.online && !!(kindOf(d).alert && kindOf(d).alert(d.state));
 
 let toastTimer;
-function toast(msg) {
+function toast(msg, isError = false) {
   const t = $('toast');
   t.textContent = msg;
+  t.classList.toggle('is-error', isError);
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+  if (isError) sfx.error();
 }
 
 function setLink(state, text) {
@@ -50,10 +54,8 @@ function setLink(state, text) {
 
 function renderDate() {
   const d = new Date();
-  const wk = '日一二三四五六'[d.getDay()];
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  $('date').textContent = `${d.getMonth() + 1}/${d.getDate()} 週${wk} ${hh}:${mm}`;
+  const wk = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][d.getDay()];
+  $('date').textContent = `${d.getFullYear()}.${pad2(d.getMonth() + 1)}.${pad2(d.getDate())} ${wk} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
 
 // 重畫時保住焦點（手把操作時焦點不能跳走）
@@ -72,9 +74,10 @@ function keepFocus(fn) {
 
 // ---------- 畫面 ----------
 function renderScenes() {
-  $('scenes').innerHTML = ui.home.scenes.map((s) => `
-    <button class="scene" data-nav data-nav-id="scene-${esc(s.id)}" data-act="scene" data-id="${esc(s.id)}">
-      <b>${esc(s.name)}</b><span>${esc(s.detail)}</span>
+  $('scenes').innerHTML = ui.home.scenes.map((s, i) => `
+    <button class="row scene" data-nav data-nav-id="scene-${esc(s.id)}" data-act="scene" data-id="${esc(s.id)}">
+      <span class="code">${pad2(i + 1)}</span>
+      <span class="scene-text"><b>${esc(s.name)}</b><span>${esc(s.detail)}</span></span>
     </button>`).join('');
 }
 
@@ -82,59 +85,66 @@ function roomDots(roomId) {
   const devs = ui.home.devices.filter((d) => roomId === 'all' || d.room === roomId);
   return devs.map((d) => {
     const cls = !d.online ? 'offline' : isAlert(d) ? 'alert' : isRunning(d) ? 'on' : '';
-    return `<i class="dot ${cls}" title="${esc(d.name)}"></i>`;
+    return `<i class="dot ${cls}"></i>`;
   }).join('');
 }
 
 function renderPlan() {
-  const rooms = ui.home.rooms.map((r) => {
+  $('plan').innerHTML = ui.home.rooms.map((r) => {
     const c = r.climate;
     const climate = c
-      ? `<span class="room-climate"><span class="room-temp">${c.temp.toFixed(1)}<small>°</small></span><span class="room-hum">${c.humidity}%</span></span>`
-      : `<span class="room-nosensor">${esc(r.climateNote || '沒有感測器')}</span>`;
+      ? `<span class="room-climate"><span class="room-temp">${Number(c.temp).toFixed(1)}<small>°</small></span><span class="room-hum">${esc(c.humidity)}%</span></span>`
+      : `<span class="room-note">${esc(r.climateNote || '沒有感測器')}</span>`;
+    // 按鈕只當地板（瀏覽器會把按鈕內的 3D 壓平），牆與標籤放在外層的 3D 容器
     return `
-      <button class="room ${r.size === 'wide' ? 'wide' : ''}" data-nav data-nav-id="room-${esc(r.id)}" data-act="room" data-id="${esc(r.id)}" aria-pressed="${ui.room === r.id}">
-        <span class="room-name">${esc(r.name)}</span>
-        ${climate}
-        <span class="room-dots">${roomDots(r.id)}</span>
-      </button>`;
+      <div class="room ${r.size === 'wide' ? 'wide' : ''} ${ui.room === r.id ? 'is-on' : ''}">
+        <button class="room-floor" data-nav data-nav-point data-nav-id="room-${esc(r.id)}" data-act="room" data-id="${esc(r.id)}" aria-pressed="${ui.room === r.id}" aria-label="${esc(r.name)}"></button>
+        <i class="wall n"></i><i class="wall s"></i><i class="wall w"></i><i class="wall e"></i>
+        <i class="room-stem"></i>
+        <span class="room-tag">
+          <span class="room-name">${esc(r.name)}</span>
+          ${climate}
+          <span class="room-dots">${roomDots(r.id)}</span>
+        </span>
+      </div>`;
   }).join('');
   const running = ui.home.devices.filter(isRunning).length;
-  const all = `
-    <button class="room room-all" data-nav data-nav-id="room-all" data-act="room" data-id="all" aria-pressed="${ui.room === 'all'}">
-      <span class="room-name">全家</span>
-      <span class="room-climate"><span class="room-temp">${running}<small>台</small></span><span class="room-hum">運轉中</span></span>
-      <span class="room-dots">${roomDots('all')}</span>
+  $('plan-all').innerHTML = `
+    <button class="room-all" data-nav data-nav-id="room-all" data-act="room" data-id="all" aria-pressed="${ui.room === 'all'}">
+      <b>全家</b><span class="num">${running}</span><span>台運轉中</span>
     </button>`;
-  $('plan').innerHTML = rooms + all;
 }
 
 function renderDevices() {
   const list = ui.home.devices.filter((d) => ui.room === 'all' || d.room === ui.room);
   const room = ui.home.rooms.find((r) => r.id === ui.room);
   $('devices-title').textContent = room ? `${room.name}的裝置` : '全部裝置';
+  $('devices-count').textContent = `${pad2(list.length)} UNITS`;
   if (!list.length) {
     $('devices').innerHTML = '<p class="devices-empty">這個房間還沒有裝置。</p>';
     return;
   }
-  $('devices').innerHTML = list.map((d) => {
+  $('devices').innerHTML = list.map((d, i) => {
     const k = kindOf(d);
     const s = d.state;
     const sum = d.online ? k.summary(s) : '離線';
     const cls = [!d.online && 'is-offline', isRunning(d) && 'is-running', isAlert(d) && 'is-alert'].filter(Boolean).join(' ');
     const power = k.hasPower ? `
-      <button class="dev-power" data-nav data-nav-id="power-${esc(d.id)}" data-act="power" data-id="${esc(d.id)}" aria-pressed="${!!s.power}" aria-label="${esc(d.name)}電源" ${d.online ? '' : 'disabled'}>
-        <span class="power-pill"></span>
-      </button>` : '';
+      <button class="dev-power" data-nav data-nav-id="power-${esc(d.id)}" data-act="power" data-id="${esc(d.id)}" aria-pressed="${!!s.power}" aria-label="${esc(d.name)}電源" ${d.online ? '' : 'disabled'}>${s.power ? 'ON' : 'OFF'}</button>` : '';
     return `
       <article class="dev ${cls}" data-dev="${esc(d.id)}">
-        <button class="dev-main" data-nav data-nav-id="open-${esc(d.id)}" data-act="open" data-id="${esc(d.id)}">
+        <button class="row dev-main" data-nav ${i === 0 ? 'data-nav-start' : ''} data-nav-id="open-${esc(d.id)}" data-act="open" data-id="${esc(d.id)}">
           <span class="dev-icon">${ICONS[k.icon]}</span>
           <span class="dev-text"><span class="dev-name">${esc(d.name)}</span><span class="dev-sum">${esc(sum)}</span></span>
         </button>
         ${power}
       </article>`;
   }).join('');
+}
+
+function meter(value, max) {
+  const on = Math.round((Number(value) / max) * 10);
+  return `<span class="meter ${on <= 2 ? 'low' : ''}">${Array.from({ length: 10 }, (_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('')}</span>`;
 }
 
 function renderControl(d, c) {
@@ -162,7 +172,7 @@ function renderControl(d, c) {
   }
   if (c.type === 'toggle') {
     return `<div class="ctl"><button class="toggle" data-nav data-nav-id="${esc(nid('t'))}" data-act="set" data-key="${esc(c.key)}" data-value="${enc(!s[c.key])}" aria-pressed="${!!s[c.key]}" ${dis}>
-      <span class="power-pill"></span>${esc(c.label)}</button></div>`;
+      <span class="switch">${s[c.key] ? 'ON' : 'OFF'}</span>${esc(c.label)}</button></div>`;
   }
   if (c.type === 'actions') {
     return `<div class="ctl">${label}<div class="actions">${c.items.map(([act, t, can], i) => `
@@ -191,19 +201,19 @@ function renderSheet() {
   const s = d.state;
   const room = ui.home.rooms.find((r) => r.id === d.room);
   const readings = d.online && k.readings ? `<div class="readings">${k.readings(s).map((r) => `
-    <div class="reading"><b>${esc(r.value)}<small>${esc(r.unit)}</small></b><span>${esc(r.label)}</span></div>`).join('')}</div>` : '';
+    <div class="reading"><b>${esc(r.value)}<small>${esc(r.unit)}</small></b><span>${esc(r.label)}</span>${r.max ? meter(r.value, r.max) : ''}</div>`).join('')}</div>` : '';
   const power = k.hasPower ? `
     <div class="ctl"><button class="toggle big-power" data-nav data-nav-id="sheet-power" data-act="power" data-id="${esc(d.id)}" aria-pressed="${!!s.power}" ${d.online ? '' : 'disabled'}>
-      <span>電源${s.power ? '已開啟' : '已關閉'}</span><span class="power-pill"></span></button></div>` : '';
+      <span>電源</span><span class="switch">${s.power ? 'ON' : 'OFF'}</span></button></div>` : '';
   const status = !d.online ? '離線' : (k === KINDS.vacuum || k === KINDS.vacuumMop) ? (VACUUM_STATUS[s.status] || s.status) : k.summary(s);
   $('sheet').innerHTML = `
     <div class="sheet-head">
       <span class="dev-icon">${ICONS[k.icon]}</span>
       <div><h2 class="sheet-title" id="sheet-title">${esc(d.name)}</h2>
-      <p class="sheet-sub">${esc(room ? room.name : '')} ・ ${esc(k.label)} ・ ${esc(status)}</p></div>
+      <p class="sheet-sub">${esc(room ? room.name : '未分配')} ・ ${esc(k.label)} ・ ${esc(status)}</p></div>
       <button class="sheet-close" data-nav data-nav-id="sheet-close" data-act="close">關閉</button>
     </div>
-    ${!d.online ? '<p class="note">這台目前離線。確認電源與 Wi-Fi 後，狀態會自動更新。</p>' : ''}
+    ${!d.online ? '<p class="note">這台目前離線。確認電源與網路後，狀態會自動更新。</p>' : ''}
     ${readings}${power}
     ${k.controls.map((c) => renderControl(d, c)).join('')}
     ${k.note ? `<p class="note">${esc(k.note)}</p>` : ''}`;
@@ -240,6 +250,7 @@ function closeSheet() {
   $('backdrop').hidden = true;
   $('sheet').innerHTML = '';
   document.documentElement.style.overflow = '';
+  sfx.back();
   const padRing = !!document.querySelector('.nav-focus');
   const back = returnFocusId && document.querySelector(`[data-nav-id="${CSS.escape(returnFocusId)}"]`);
   if (back) { back.focus({ preventScroll: true }); if (padRing) back.classList.add('nav-focus'); }
@@ -259,8 +270,9 @@ async function send(id, change, el) {
   try {
     const updated = await source.send(id, change);
     Object.assign(d, updated);
+    sfx.done();
   } catch (e) {
-    toast(e.message || '指令沒有送達，請再試一次');
+    toast(e.message || '指令沒有送達，請再試一次', true);
   }
   if (el) el.classList.remove('is-busy');
   renderAll();
@@ -297,9 +309,10 @@ async function runScene(id, el) {
   try {
     const { home, failed } = await source.runScene(id);
     ui.home.devices = home.devices;
-    toast(failed.length ? `「${scene.name}」已執行，但${failed.join('、')}` : `「${scene.name}」已執行`);
+    if (failed.length) toast(`「${scene.name}」已執行，但${failed.join('、')}`, true);
+    else { toast(`「${scene.name}」已執行`); sfx.done(); }
   } catch (e) {
-    toast(e.message || '場景沒有執行成功');
+    toast(e.message || '場景沒有執行成功', true);
   }
   el.classList.remove('is-busy');
   renderAll();
@@ -310,6 +323,7 @@ document.addEventListener('click', (e) => {
   if (!el || el.disabled || el.classList.contains('is-busy')) return;
   const act = el.dataset.act;
   const id = el.dataset.id || ui.sheetId;
+  if (act !== 'close') sfx.select();
   if (act === 'room') { ui.room = el.dataset.id; renderAll(); return; }
   if (act === 'scene') { runScene(el.dataset.id, el); return; }
   if (act === 'open') { openSheet(id); return; }
@@ -324,21 +338,31 @@ document.addEventListener('click', (e) => {
   }
 });
 
+// 提示音開關
+const soundBtn = $('sound');
+soundBtn.setAttribute('aria-pressed', String(sfx.enabled));
+soundBtn.addEventListener('click', () => {
+  sfx.setEnabled(!sfx.enabled);
+  soundBtn.setAttribute('aria-pressed', String(sfx.enabled));
+});
+
 // ---------- 手把／鍵盤 ----------
 function shoulder(dir) {
-  if (ui.sheetId) return;
+  if (ui.sheetId || !ui.home) return;
   const order = ['all', ...ui.home.rooms.map((r) => r.id)];
   const i = order.indexOf(ui.room);
   ui.room = order[(i + dir + order.length) % order.length];
+  sfx.move();
   renderAll();
   const tile = document.querySelector(`[data-nav-id="room-${CSS.escape(ui.room)}"]`);
   if (tile && document.querySelector('.nav-focus')) { tile.focus({ preventScroll: true }); tile.classList.add('nav-focus'); }
 }
 
 setupNav({
-  scope: () => (ui.sheetId ? $('sheet') : document.querySelector('.app')),
-  onBack: () => { if (!closeSheet() && ui.room !== 'all') { ui.room = 'all'; renderAll(); } },
+  scope: () => (ui.sheetId ? $('sheet') : $('app')),
+  onBack: () => { if (!closeSheet() && ui.room !== 'all') { ui.room = 'all'; sfx.back(); renderAll(); } },
   onShoulder: shoulder,
+  onMove: () => sfx.move(),
   hintEl: $('pad-hint'),
 });
 
@@ -376,6 +400,10 @@ async function start() {
   setInterval(renderDate, 30000);
   setLink('', source.live ? '連線中' : '示範資料');
   await refresh();
+  // 開機：先讓畫面以倒下的姿勢算好樣式，再立起來。
+  // 用計時器不用 requestAnimationFrame：分頁在背景時後者不會跑，畫面會一直倒著。
+  getComputedStyle($('plan')).transform;
+  setTimeout(() => $('app').classList.remove('is-booting'), 60);
   if (source.live) {
     setInterval(refresh, POLL_MS);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });

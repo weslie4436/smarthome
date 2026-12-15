@@ -6,11 +6,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
 const HOME = {
+  // 示範格局是編的，不是任何人的家
+  plan: { cols: 12, rows: 9 },
   rooms: [
-    { id: 'living', name: '客廳', climate: { temp: 26.4, humidity: 63 }, size: 'wide' },
-    { id: 'master', name: '主臥', climate: { temp: 25.1, humidity: 58 } },
-    { id: 'room2', name: '次臥', climate: { temp: 25.8, humidity: 60 } },
-    { id: 'laundry', name: '洗衣間', climate: null },
+    { id: 'living', name: '客廳', climate: { temp: 26.4, humidity: 63 }, rect: [[0, 4, 8, 5], [5, 2, 3, 2]] },
+    { id: 'master', name: '主臥', climate: { temp: 25.1, humidity: 58 }, rect: [[0, 0, 5, 4]] },
+    { id: 'room2', name: '次臥', climate: { temp: 25.8, humidity: 60 }, rect: [[8, 0, 4, 4]] },
+    { id: 'laundry', name: '洗衣間', climate: null, rect: [[8, 7, 4, 2]] },
+    { id: 'kitchen', name: '廚房', climate: null, rect: [[8, 4, 4, 3]] },
+    { id: 'bath', name: '浴室', climate: null, rect: [[5, 0, 3, 2]] },
   ],
   devices: [
     { id: 'ac-living', name: '客廳冷氣', kind: 'ac', room: 'living', online: true,

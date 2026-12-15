@@ -220,6 +220,20 @@ button:disabled { cursor: default; }
 .wall.w { left: 0; top: 0; width: var(--wall-h); height: 100%; transform-origin: left; transform: rotateY(-90deg); background: linear-gradient(to left, rgba(143, 230, 224, 0.42), rgba(143, 230, 224, 0.04)); border-top: 0; border-left: 1px solid rgba(207, 250, 246, 0.9); }
 .wall.e { right: 0; top: 0; width: var(--wall-h); height: 100%; transform-origin: right; transform: rotateY(90deg); background: linear-gradient(to right, rgba(143, 230, 224, 0.42), rgba(143, 230, 224, 0.04)); border-top: 0; border-right: 1px solid rgba(207, 250, 246, 0.9); }
 
+/* 照實際格局畫：格子是 cols×rows，每間房可以由好幾塊地板組成 */
+.plan.is-mapped {
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr)); grid-auto-rows: auto;
+  aspect-ratio: var(--cols) / var(--rows); height: auto;
+  --wall-h: 18px;
+}
+.plan.is-mapped .room-floor { background-size: 10px 10px, 10px 10px, auto; }
+.room.is-passive .room-floor { background-color: rgba(95, 169, 166, 0.04); outline-color: rgba(143, 230, 224, 0.28); }
+.room.is-passive .wall { opacity: .55; }
+.room.is-passive .room-tag { padding: 2px 7px 3px; border-left-color: var(--holo-dim); background: rgba(7, 11, 12, 0.5); }
+.room.is-passive .room-name { font-size: 11px; font-weight: 500; color: var(--holo-mid); }
+.room.is-passive .room-stem { opacity: .5; }
+.room.is-passive { --lift: 24px; } /* 純格局的房間標籤壓低，不搶有裝置的房間 */
+
 /* 懸浮標籤：抬到牆頂上方，再反轉回正面對著人 */
 .room-tag {
   position: absolute; left: 50%; top: 50%;
@@ -563,9 +577,13 @@ button:disabled { cursor: default; }
   .env-forecast { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (orientation: landscape) and (max-height: 520px) {
-  .env-hud { padding: 5px 9px 6px; min-width: 0; gap: 1px; }
-  .env-temp { font-size: 24px; }
-  .env-row { display: none; }
+  /* 掌機：平面圖佔滿左欄，讀數縮成右上角一條，不蓋房間標籤 */
+  .env-hud { left: auto; right: 4px; display: flex; align-items: center; gap: 8px; padding: 4px 8px; min-width: 0;
+    transform: perspective(700px) rotateY(-10deg); transform-origin: right center; }
+  .env-code, .env-row, .env-wx small { display: none; }
+  .env-main { align-items: center; gap: 6px; }
+  .env-temp { font-size: 22px; }
+  .env-aqi { margin-top: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

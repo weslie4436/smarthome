@@ -1,10 +1,10 @@
-import { KINDS, VACUUM_STATUS, LAUNDRY_STATE } from './home-model.js?v=6';
-import { ICONS } from './icons.js?v=6';
-import { setupNav } from './nav.js?v=6';
-import { sfx } from './sfx.js?v=6';
-import { createMockHome } from './mock-home.js?v=6';
-import { createVaultHome } from './vault-home.js?v=6';
-import { createRadar, formatDist, ago } from './radar.js?v=6';
+import { KINDS, VACUUM_STATUS, LAUNDRY_STATE } from './home-model.js?v=7';
+import { ICONS } from './icons.js?v=7';
+import { setupNav } from './nav.js?v=7';
+import { sfx } from './sfx.js?v=7';
+import { createMockHome } from './mock-home.js?v=7';
+import { createVaultHome } from './vault-home.js?v=7';
+import { createRadar, formatDist, ago } from './radar.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -90,24 +90,70 @@ function roomDots(roomId) {
   }).join('');
 }
 
+// 一塊地板某一邊沒被同一間房的其他塊貼住的區段，就是要立牆的地方。
+// 回傳 [起, 迄]，以這一邊的長度為 1。
+function openSpans(p, others, side) {
+  const [x, y, w, h] = p;
+  const horiz = side === 'n' || side === 's';
+  const len = horiz ? w : h;
+  const start = horiz ? x : y;
+  let spans = [[0, len]];
+  for (const [qx, qy, qw, qh] of others) {
+    const touch = side === 'n' ? qy + qh === y : side === 's' ? qy === y + h : side === 'w' ? qx + qw === x : qx === x + w;
+    if (!touch) continue;
+    const a = (horiz ? qx : qy) - start;
+    const b = a + (horiz ? qw : qh);
+    spans = spans.flatMap(([s, e]) => [[s, Math.min(e, a)], [Math.max(s, b), e]]).filter(([s, e]) => e - s > 0.01);
+  }
+  return spans.map(([s, e]) => [s / len, e / len]);
+}
+
+function walls(p, others) {
+  if (!p) return '<i class="wall n"></i><i class="wall s"></i><i class="wall w"></i><i class="wall e"></i>';
+  return ['n', 's', 'w', 'e'].map((side) => openSpans(p, others, side).map(([s, e]) => {
+    const pos = side === 'n' || side === 's' ? `left:${s * 100}%;width:${(e - s) * 100}%` : `top:${s * 100}%;height:${(e - s) * 100}%`;
+    return `<i class="wall ${side}" style="${pos}"></i>`;
+  }).join('')).join('');
+}
+
 function renderPlan() {
-  $('plan').innerHTML = ui.home.rooms.map((r) => {
+  const plan = ui.home.plan;
+  const mapped = !!(plan && plan.cols && plan.rows);
+  const el = $('plan');
+  el.classList.toggle('is-mapped', mapped);
+  el.style.setProperty('--cols', mapped ? plan.cols : 3);
+  if (mapped) el.style.setProperty('--rows', plan.rows); else el.style.removeProperty('--rows');
+  const hasDevices = (id) => ui.home.devices.some((d) => d.room === id);
+  // 有格局時，沒有位置的房間不畫在圖上（裝置清單照常列）
+  const rooms = mapped ? ui.home.rooms.filter((r) => Array.isArray(r.rect) && r.rect.length) : ui.home.rooms;
+  el.innerHTML = rooms.map((r) => {
     const c = r.climate;
+    // 沒有裝置也沒有感測器的房間（浴室、更衣室）只是格局：不能選、標籤只寫名字
+    const active = !mapped || hasDevices(r.id) || !!c || !!r.climateNote;
     const climate = c
       ? `<span class="room-climate"><span class="room-temp">${Number(c.temp).toFixed(1)}<small>°</small></span><span class="room-hum">${esc(c.humidity)}%</span></span>`
-      : `<span class="room-note">${esc(r.climateNote || '沒有感測器')}</span>`;
-    // 按鈕只當地板（瀏覽器會把按鈕內的 3D 壓平），牆與標籤放在外層的 3D 容器
-    return `
-      <div class="room ${r.size === 'wide' ? 'wide' : ''} ${ui.room === r.id ? 'is-on' : ''}">
-        <button class="room-floor" data-nav data-nav-point data-nav-id="room-${esc(r.id)}" data-act="room" data-id="${esc(r.id)}" aria-pressed="${ui.room === r.id}" aria-label="${esc(r.name)}"></button>
-        <i class="wall n"></i><i class="wall s"></i><i class="wall w"></i><i class="wall e"></i>
+      : active ? `<span class="room-note">${esc(r.climateNote || '沒有感測器')}</span>` : '';
+    const pieces = mapped ? r.rect : [null];
+    return pieces.map((p, i) => {
+      const place = p ? `style="grid-column:${p[0] + 1} / span ${p[2]};grid-row:${p[1] + 1} / span ${p[3]}"` : '';
+      // 按鈕只當地板（瀏覽器會把按鈕內的 3D 壓平），牆與標籤放在外層的 3D 容器
+      const floor = i === 0 && active
+        ? `<button class="room-floor" data-nav data-nav-point data-nav-id="room-${esc(r.id)}" data-act="room" data-id="${esc(r.id)}" aria-pressed="${ui.room === r.id}" aria-label="${esc(r.name)}"></button>`
+        : `<div class="room-floor" ${active ? `data-act="room" data-id="${esc(r.id)}"` : ''}></div>`;
+      const tag = i === 0 ? `
         <i class="room-stem"></i>
         <span class="room-tag">
           <span class="room-name">${esc(r.name)}</span>
           ${climate}
-          <span class="room-dots">${roomDots(r.id)}</span>
-        </span>
+          ${active ? `<span class="room-dots">${roomDots(r.id)}</span>` : ''}
+        </span>` : '';
+      return `
+      <div class="room ${r.size === 'wide' && !mapped ? 'wide' : ''} ${ui.room === r.id ? 'is-on' : ''} ${active ? '' : 'is-passive'}" ${place}>
+        ${floor}
+        ${walls(p, pieces.filter((q) => q !== p))}
+        ${tag}
       </div>`;
+    }).join('');
   }).join('');
   const running = ui.home.devices.filter(isRunning).length;
   $('plan-all').innerHTML = `

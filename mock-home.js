@@ -81,12 +81,34 @@ function demoTrack(home) {
   return { home: { ...home }, people, now: Math.round(now) };
 }
 
+// 戶外示範：數字是編的，時間跟著現在走
+function demoOutdoor() {
+  const tw = (ms) => new Date(ms + 8 * 3600e3).toISOString().slice(0, 19) + '+08:00';
+  const now = Date.now();
+  const start = Math.floor((now + 8 * 3600e3) / 10800e3) * 10800e3 - 8 * 3600e3;
+  const wx = ['多雲', '多雲', '陰', '陰', '短暫陣雨', '多雲', '晴時多雲', '多雲'];
+  const forecast = wx.map((w, i) => ({
+    start: tw(start + i * 10800e3), end: tw(start + (i + 1) * 10800e3),
+    weather: w, temp: [19, 18, 17, 17, 20, 24, 25, 22][i], pop: [10, 10, 20, 30, 60, 30, 10, 10][i],
+  }));
+  return {
+    place: '示範',
+    now: { station: '示範', km: 1.2, time: tw(now - 600e3), temp: 19.4, humidity: 74, wind: 2.6, rain: 0, weather: '多雲' },
+    air: { site: '示範', km: 3.4, time: tw(now - 1800e3).replace('T', ' ').slice(0, 19), aqi: 58, status: '普通', pollutant: '懸浮微粒', pm25: 17, pm10: 31, o3: 24 },
+    forecast, today: { min: 17, max: 25, popMax: 60 }, stale: false, updated: Math.round(now / 1000),
+  };
+}
+
 export function createMockHome() {
   const home = clone(HOME);
   const find = (id) => home.devices.find((d) => d.id === id);
   let radarHome = { ...DEMO_HOME };
   return {
     label: '示範資料',
+    async outdoor() {
+      await wait(250);
+      return demoOutdoor();
+    },
     async track() {
       await wait(200);
       return demoTrack(radarHome);

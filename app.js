@@ -1,10 +1,10 @@
-import { KINDS, VACUUM_STATUS, LAUNDRY_STATE } from './home-model.js?v=5';
-import { ICONS } from './icons.js?v=5';
-import { setupNav } from './nav.js?v=5';
-import { sfx } from './sfx.js?v=5';
-import { createMockHome } from './mock-home.js?v=5';
-import { createVaultHome } from './vault-home.js?v=5';
-import { createRadar, formatDist, ago } from './radar.js?v=5';
+import { KINDS, VACUUM_STATUS, LAUNDRY_STATE } from './home-model.js?v=6';
+import { ICONS } from './icons.js?v=6';
+import { setupNav } from './nav.js?v=6';
+import { sfx } from './sfx.js?v=6';
+import { createMockHome } from './mock-home.js?v=6';
+import { createVaultHome } from './vault-home.js?v=6';
+import { createRadar, formatDist, ago } from './radar.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -196,6 +196,7 @@ function renderControl(d, c) {
 }
 
 function renderSheet() {
+  if (ui.sheetId === ENV_SHEET) { renderEnvSheet(); return; }
   const d = device(ui.sheetId);
   if (!d) return;
   const k = kindOf(d);
@@ -328,6 +329,7 @@ document.addEventListener('click', (e) => {
   if (act === 'room') { ui.room = el.dataset.id; renderAll(); return; }
   if (act === 'scene') { runScene(el.dataset.id, el); return; }
   if (act === 'open') { openSheet(id); return; }
+  if (act === 'env') { openSheet(ENV_SHEET); return; }
   if (act === 'close') { closeSheet(); return; }
   if (act === 'power') { send(id, { power: !device(id).state.power }, el); return; }
   if (act === 'set') { send(id, { [el.dataset.key]: JSON.parse(el.dataset.value) }, el); return; }
@@ -483,6 +485,86 @@ function renderTarget() {
     <div class="ctl"><button class="act" data-nav data-nav-id="radar-sethome" data-act="radar-sethome" data-id="${esc(p.id)}">把這裡設為家</button></div>`;
 }
 
+// ---------- 戶外：天氣與空氣品質 ----------
+const ENV_SHEET = '__env';           // 環境卡用的操作卡代號，裝置 ID 不會長這樣
+const OUTDOOR_POLL_MS = 10 * 60e3;   // 家裡也只每 10 分鐘向外拿一次
+let outdoor = null;
+let outdoorLoading = false;
+const fmt = (v, digits = 0) => (v === null || v === undefined ? '—' : Number(v).toFixed(digits));
+const hhmm = (iso) => (iso ? String(iso).slice(11, 16) : '');
+// 環境部的 AQI 分級：0–50 良好、51–100 普通、101 以上對敏感族群不健康起跳
+const aqiLevel = (v) => (v === null || v === undefined ? '' : v <= 50 ? 'good' : v <= 100 ? 'fair' : 'bad');
+
+function renderEnvHud() {
+  const el = $('env');
+  const o = outdoor;
+  if (!o || (!o.now && !o.air)) { el.hidden = true; return; }
+  const n = o.now;
+  const t = o.today;
+  const pop = o.forecast && o.forecast[0] ? o.forecast[0].pop : null;
+  const a = o.air;
+  el.innerHTML = `
+    <span class="env-code">OUTSIDE ・ ${esc(o.place)}${o.stale ? ' ・ 舊資料' : ''}</span>
+    ${n ? `<span class="env-main">
+      <b class="env-temp">${fmt(n.temp, 1)}<small>°C</small></b>
+      <span class="env-wx">${esc(n.weather || '')}${t && t.min !== null ? `<small>${fmt(t.min)}–${fmt(t.max)}°</small>` : ''}</span>
+    </span>
+    <span class="env-row"><span>濕度 ${fmt(n.humidity)}%</span>${pop !== null ? `<span>降雨 ${fmt(pop)}%</span>` : ''}</span>` : ''}
+    ${a ? `<span class="env-aqi lvl-${aqiLevel(a.aqi)}"><span>AQI ${fmt(a.aqi)}</span><span>${esc(a.status)}</span></span>` : ''}`;
+  el.hidden = false;
+}
+
+function renderEnvSheet() {
+  const o = outdoor;
+  if (!o) return;
+  const n = o.now;
+  const a = o.air;
+  const reading = (value, unit, label, cls = '') => `<div class="reading ${cls}"><b>${esc(value)}<small>${esc(unit)}</small></b><span>${esc(label)}</span></div>`;
+  $('sheet').innerHTML = `
+    <div class="sheet-head">
+      <div><h2 class="sheet-title" id="sheet-title">戶外 ・ ${esc(o.place)}</h2>
+      <p class="sheet-sub">${n ? `${esc(n.station)}站 ${esc(hhmm(n.time))} 觀測 ・ 距家 ${fmt(n.km, 1)} km` : '沒有觀測資料'}</p></div>
+      <button class="sheet-close" data-nav data-nav-id="sheet-close" data-act="close">關閉</button>
+    </div>
+    ${o.stale ? '<p class="note">暫時拿不到最新資料，先顯示上一份。</p>' : ''}
+    ${n ? `<div class="readings env-readings">
+      ${reading(fmt(n.temp, 1), '°C', n.weather || '氣溫')}
+      ${reading(fmt(n.humidity), '%', '濕度')}
+      ${reading(fmt(n.wind, 1), 'm/s', '風速')}
+      ${o.today ? reading(`${fmt(o.today.min)}–${fmt(o.today.max)}`, '°', '24 小時內') : ''}
+    </div>` : ''}
+    ${o.forecast && o.forecast.length ? `<h3 class="env-sub">逐 3 小時預報</h3>
+    <div class="env-forecast">${o.forecast.map((p) => `
+      <div class="fc ${p.pop >= 50 ? 'is-wet' : ''}"><span class="fc-time">${esc(hhmm(p.start))}</span><b>${fmt(p.temp)}°</b><span class="fc-wx">${esc(p.weather)}</span><span class="fc-pop">${fmt(p.pop)}%</span></div>`).join('')}
+    </div>` : ''}
+    ${a ? `<h3 class="env-sub">空氣品質 <span class="code">${esc(a.site)}測站 ・ ${esc(hhmm(String(a.time).replace(' ', 'T')))} ・ 距家 ${fmt(a.km, 1)} km</span></h3>
+    <div class="readings env-readings">
+      ${reading(fmt(a.aqi), '', `AQI ${a.status}`, `aqi lvl-${aqiLevel(a.aqi)}`)}
+      ${reading(fmt(a.pm25), 'μg/m³', 'PM2.5')}
+      ${reading(fmt(a.pm10), 'μg/m³', 'PM10')}
+      ${reading(fmt(a.o3), 'ppb', '臭氧')}
+    </div>
+    ${a.pollutant ? `<p class="sheet-sub">主要污染物：${esc(a.pollutant)}</p>` : ''}` : ''}
+    <p class="note">資料來源：中央氣象署、環境部。家裡每 10 分鐘更新一次。</p>`;
+}
+
+async function refreshOutdoor() {
+  if (outdoorLoading || document.hidden || !source.outdoor) return;
+  outdoorLoading = true;
+  try {
+    outdoor = await source.outdoor();
+    keepFocus(() => {
+      renderEnvHud();
+      if (ui.sheetId === ENV_SHEET) renderEnvSheet();
+    });
+  } catch (e) {
+    // 沒設金鑰或來源暫時壞掉：有舊的就留著，沒有就不顯示
+    if (!outdoor) $('env').hidden = true;
+  } finally {
+    outdoorLoading = false;
+  }
+}
+
 function renderRadar() {
   keepFocus(() => { renderPeople(); renderTarget(); });
 }
@@ -619,6 +701,9 @@ async function start() {
   getComputedStyle($('plan')).transform;
   setTimeout(() => $('app').classList.remove('is-booting'), 60);
   setView(localStorage.getItem('smarthome.view') || 'home');
+  refreshOutdoor();
+  setInterval(refreshOutdoor, OUTDOOR_POLL_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshOutdoor(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshTrack(); });
   if (source.live) {
     setInterval(refresh, POLL_MS);

@@ -519,6 +519,55 @@ button:disabled { cursor: default; }
   .radar-credit { display: none; }
   .view-tab { min-height: 26px; padding: 0 10px; font-size: 13px; }
 }
+/* ---------- 戶外：浮在平面圖左上的全息讀數 ---------- */
+.env-hud {
+  position: absolute; top: 4px; left: 4px; z-index: 3;
+  display: grid; gap: 3px; justify-items: start; text-align: left;
+  padding: 8px 12px 9px; min-width: 150px;
+  background: linear-gradient(135deg, rgba(143, 230, 224, .1), rgba(143, 230, 224, .02));
+  border: 1px solid var(--holo-dim); border-left: 2px solid var(--holo);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  transform: perspective(700px) rotateY(10deg); transform-origin: left center;
+}
+.env-code { font-family: var(--mono); font-size: 10px; letter-spacing: .14em; color: var(--muted); }
+.env-main { display: flex; align-items: flex-end; gap: 9px; }
+.env-temp { font-family: var(--num); font-size: 34px; line-height: .9; font-weight: 500; color: var(--hot); text-shadow: var(--glow); }
+.env-temp small { font-size: 14px; color: var(--holo-mid); margin-left: 2px; }
+.env-wx { display: grid; font-size: 14px; line-height: 1.15; color: var(--text); letter-spacing: .1em; }
+.env-wx small { font-family: var(--num); font-size: 13px; color: var(--muted); letter-spacing: .04em; }
+.env-row { display: flex; gap: 10px; font-size: 12px; color: var(--muted); letter-spacing: .08em; }
+.env-aqi { display: flex; gap: 8px; margin-top: 2px; padding: 1px 7px; font-size: 12px; letter-spacing: .1em; border: 1px solid currentColor; }
+.env-aqi span:first-child { font-family: var(--num); font-size: 14px; font-weight: 600; }
+.lvl-good { color: var(--holo); }
+.lvl-fair { color: var(--amber); }
+.lvl-bad { color: var(--alert); }
+.reading.aqi.lvl-fair b { color: var(--amber); text-shadow: 0 0 6px rgba(240, 164, 58, .5); }
+.reading.aqi.lvl-bad b { color: var(--alert); text-shadow: 0 0 6px rgba(255, 91, 71, .5); }
+.env-hud:focus-visible, .env-hud.nav-focus { outline: 2px solid var(--hot); outline-offset: 2px; background: rgba(234, 251, 248, .16); }
+@media (hover: hover) { .env-hud:hover { border-color: var(--holo-mid); background: rgba(143, 230, 224, .12); } }
+
+.env-sub { margin: 14px 0 8px; font-size: 13px; font-weight: 600; letter-spacing: .2em; color: var(--hot); display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.env-readings { gap: 22px; }
+.env-readings .reading b { font-size: 30px; }
+.env-forecast { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
+.fc { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border: 1px solid var(--holo-dim); background: var(--holo-faint); }
+.fc-time { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.fc b { font-family: var(--num); font-size: 20px; font-weight: 500; color: var(--hot); line-height: 1; }
+.fc-wx { font-size: 11px; color: var(--text); text-align: center; line-height: 1.15; min-height: 2.3em; letter-spacing: .02em; }
+.fc-pop { font-family: var(--num); font-size: 12px; color: var(--holo-mid); }
+.fc.is-wet { border-color: rgba(240, 164, 58, .5); }
+.fc.is-wet .fc-pop { color: var(--amber); }
+@media (max-width: 640px) {
+  .env-hud { order: -1; position: relative; top: auto; left: auto; justify-self: stretch; align-self: stretch; transform: none; margin-bottom: 6px; grid-template-columns: auto 1fr; column-gap: 14px; }
+  .env-hud .env-code { grid-column: 1 / -1; }
+  .env-forecast { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .env-hud { padding: 5px 9px 6px; min-width: 0; gap: 1px; }
+  .env-temp { font-size: 24px; }
+  .env-row { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }

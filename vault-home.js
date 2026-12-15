@@ -36,6 +36,8 @@ export function createVaultHome(origin, key) {
       return (await call('/api/send', { id, change })).device;
     },
     runScene: (id) => call('/api/scene', { id }),
+    // 戶外天氣與空氣品質
+    outdoor: () => call('/api/outdoor'),
     // 雷達
     track: () => call('/api/track'),
     setHome: (person) => call('/api/track/home', { person }),

@@ -13,16 +13,20 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@400;500;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="app.css?v=4">
+  <link rel="stylesheet" href="app.css?v=5">
 </head>
 <body>
   <div class="stage">
-    <div class="app is-booting" id="app">
+    <div class="app is-booting" id="app" data-view="home">
       <header class="top">
         <div class="brand">
           <h1>家</h1>
           <span class="code">HOME/OPS</span>
         </div>
+        <nav class="views" aria-label="畫面">
+          <button class="view-tab" data-nav data-nav-id="view-home" data-act="view" data-id="home" aria-pressed="true">居家</button>
+          <button class="view-tab" data-nav data-nav-id="view-radar" data-act="view" data-id="radar" aria-pressed="false">雷達</button>
+        </nav>
         <p class="top-date" id="date"></p>
         <div class="top-right">
           <p class="link" id="link" role="status"><span class="link-dot"></span><span id="link-text">連線中</span></p>
@@ -32,12 +36,12 @@
         </div>
       </header>
 
-      <aside class="panel scenes-panel" aria-labelledby="scenes-title">
+      <aside class="panel scenes-panel home-only" aria-labelledby="scenes-title">
         <h2 class="panel-title" id="scenes-title">場景 <span class="code">SCN</span></h2>
         <div class="scene-list" id="scenes"></div>
       </aside>
 
-      <section class="holo" aria-label="房間">
+      <section class="holo home-only" aria-label="房間">
         <div class="holo-view">
           <div class="plan" id="plan"></div>
         </div>
@@ -45,9 +49,32 @@
         <div class="holo-foot" id="plan-all"></div>
       </section>
 
-      <section class="panel devices-panel" aria-labelledby="devices-title">
+      <section class="panel devices-panel home-only" aria-labelledby="devices-title">
         <h2 class="panel-title"><span id="devices-title">全部裝置</span> <span class="code" id="devices-count"></span></h2>
         <div class="devices" id="devices"></div>
+      </section>
+
+      <!-- 雷達：左人員、中地圖、右目標 -->
+      <aside class="panel scenes-panel radar-only" aria-labelledby="people-title">
+        <h2 class="panel-title" id="people-title">人員 <span class="code">TRK</span></h2>
+        <div class="scene-list people-list" id="people"></div>
+      </aside>
+
+      <section class="holo radar-holo radar-only" aria-label="雷達">
+        <div class="radar-view" id="radar-view">
+          <div class="radar-plane" id="radar-plane">
+            <canvas class="radar-map" id="radar-map"></canvas>
+            <div class="radar-sweep" aria-hidden="true"></div>
+            <div class="radar-tags" id="radar-tags"></div>
+          </div>
+        </div>
+        <div class="emitter" aria-hidden="true"></div>
+        <p class="radar-credit">地圖 © OpenStreetMap 貢獻者</p>
+      </section>
+
+      <section class="panel devices-panel radar-only" aria-labelledby="target-title">
+        <h2 class="panel-title"><span id="target-title">目標</span> <span class="code" id="target-code"></span></h2>
+        <div class="target" id="target"></div>
       </section>
     </div>
     <div class="fx-scan" aria-hidden="true"></div>
@@ -60,6 +87,6 @@
   <div class="pad-hint" id="pad-hint" hidden></div>
 
   <script src="./config.js?v=1797300562"></script>
-  <script type="module" src="app.js?v=4"></script>
+  <script type="module" src="app.js?v=5"></script>
 </body>
 </html>

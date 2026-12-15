@@ -36,5 +36,14 @@ export function createVaultHome(origin, key) {
       return (await call('/api/send', { id, change })).device;
     },
     runScene: (id) => call('/api/scene', { id }),
+    // 雷達
+    track: () => call('/api/track'),
+    setHome: (person) => call('/api/track/home', { person }),
+    // 地圖圖塊也由家裡代拿：鑰匙放在標頭，不放進網址
+    async tile(z, x, y) {
+      const res = await fetch(`${origin}/api/tile/${z}/${x}/${y}`, { headers: { 'X-Home-Key': key } });
+      if (!res.ok) throw new Error(`圖塊 ${res.status}`);
+      return res.blob();
+    },
   };
 }

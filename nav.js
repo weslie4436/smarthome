@@ -5,7 +5,7 @@
 const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const PAD_KEY = 'smarthome.padConfirm';
 
-export function setupNav({ scope, onBack, onShoulder, onMove = () => {}, onTurn = () => {}, onTurnReset = () => {}, hintEl }) {
+export function setupNav({ scope, onBack, onShoulder, onMove = () => {}, onTurn = () => {}, onTurnReset = () => {}, onView = () => {}, hintEl }) {
   let usingPad = false;
 
   function candidates() {
@@ -94,7 +94,8 @@ export function setupNav({ scope, onBack, onShoulder, onMove = () => {}, onTurn 
     if (map[e.key]) { e.preventDefault(); move(map[e.key], false); return; }
     if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); onBack(); return; }
     if (e.key === 'q' || e.key === 'Q' || e.key === 'PageUp') { onShoulder(-1); return; }
-    if (e.key === 'e' || e.key === 'E' || e.key === 'PageDown') { onShoulder(1); }
+    if (e.key === 'e' || e.key === 'E' || e.key === 'PageDown') { onShoulder(1); return; }
+    if (e.key === 'm' || e.key === 'M') onView(); // 居家／雷達切換
   });
 
   // 手指或滑鼠一碰，就收掉手把的焦點框
@@ -112,7 +113,7 @@ export function setupNav({ scope, onBack, onShoulder, onMove = () => {}, onTurn 
     if (!usingPad) { hintEl.hidden = true; return; }
     const ok = confirmBtn === 0 ? '下' : '右';
     const back = confirmBtn === 0 ? '右' : '下';
-    hintEl.innerHTML = `<span><kbd>${ok}</kbd>確認</span><span><kbd>${back}</kbd>返回</span><span><kbd>L/R</kbd>換房間</span><span><kbd>右搖桿</kbd>轉動</span><span><kbd>Select</kbd>對調</span>`;
+    hintEl.innerHTML = `<span><kbd>${ok}</kbd>確認</span><span><kbd>${back}</kbd>返回</span><span><kbd>L/R</kbd>換房間</span><span><kbd>右搖桿</kbd>轉動／縮放</span><span><kbd>Start</kbd>居家／雷達</span><span><kbd>Select</kbd>對調</span>`;
     hintEl.hidden = false;
   }
 
@@ -126,6 +127,7 @@ export function setupNav({ scope, onBack, onShoulder, onMove = () => {}, onTurn 
       if (edge(confirmBtn === 0 ? 1 : 0)) onBack();
       if (edge(4)) onShoulder(-1);
       if (edge(5)) onShoulder(1);
+      if (edge(9)) onView();      // Start：居家／雷達切換
       if (edge(11)) onTurnReset(); // 按下右搖桿：回到預設角度
       // 右搖桿左右或 L2／R2 扳機：連續轉動平面圖
       const dt = Math.min(50, lastPoll ? t - lastPoll : 16);

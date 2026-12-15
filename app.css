@@ -444,6 +444,81 @@ button:disabled { cursor: default; }
   .reading b { font-size: 30px; }
 }
 
+/* ---------- 畫面切換（居家／雷達） ---------- */
+.app[data-view="radar"] .home-only, .app[data-view="home"] .radar-only { display: none !important; }
+.views { display: flex; gap: 4px; }
+.view-tab {
+  min-height: 30px; padding: 0 14px; border: 1px solid var(--holo-dim); background: none;
+  font-size: 14px; font-weight: 600; letter-spacing: 0.2em; color: var(--muted);
+  transition: background-color .16s var(--ease) .03s, color .16s .03s;
+}
+.view-tab[aria-pressed="true"] { color: var(--hot); border-color: var(--holo); box-shadow: inset 0 -2px 0 var(--holo); background: rgba(143, 230, 224, .12); }
+.view-tab:focus-visible, .view-tab.nav-focus { background: var(--hot); color: var(--void); outline: none; }
+
+/* ---------- 雷達 ---------- */
+.radar-view {
+  flex: 1; width: 100%; min-height: 0; display: grid; place-items: center;
+  perspective: 1100px; perspective-origin: 50% 20%;
+  touch-action: none; cursor: grab;
+}
+.radar-view.is-dragging { cursor: grabbing; }
+.radar-plane {
+  position: relative; transform-style: preserve-3d;
+  transform: rotateX(50deg); /* 與 radar.js 的 TILT 相同 */
+  margin-top: -6%;
+}
+.radar-map { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; }
+.radar-sweep {
+  position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 0deg, rgba(143, 230, 224, 0) 0deg, rgba(143, 230, 224, 0) 300deg, rgba(143, 230, 224, .28) 358deg, rgba(234, 251, 248, .55) 360deg);
+  animation: sweep-turn 4s linear infinite;
+  mix-blend-mode: screen;
+}
+@keyframes sweep-turn { to { transform: rotate(360deg); } }
+.radar-tags { position: absolute; inset: 0; transform-style: preserve-3d; pointer-events: none; }
+.radar-tag { position: absolute; width: 0; height: 0; transform-style: preserve-3d; }
+.radar-stem {
+  position: absolute; left: 0; top: 0; width: 1px; height: 64px;
+  background: linear-gradient(to top, rgba(143, 230, 224, .9), rgba(143, 230, 224, 0));
+  transform-origin: top; transform: rotateX(90deg);
+}
+.radar-label {
+  position: absolute; left: 0; top: 0; white-space: nowrap;
+  transform: translate(-50%, -100%) translateZ(64px) rotateX(-50deg);
+  padding: 3px 8px 4px; background: rgba(7, 11, 12, .78); border-left: 2px solid var(--holo);
+  display: flex; align-items: baseline; gap: 6px;
+}
+.radar-label b { font-size: 13px; color: var(--hot); letter-spacing: .12em; }
+.radar-label small { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.radar-label small:empty { display: none; }
+.radar-tag.is-on .radar-label { border-left-color: var(--amber); }
+.radar-tag.is-on .radar-label b { color: var(--amber); }
+.radar-tag.is-on .radar-stem { background: linear-gradient(to top, rgba(240, 164, 58, .9), rgba(240, 164, 58, 0)); }
+.radar-tag.is-home .radar-label { border-left-style: double; border-left-width: 3px; }
+.radar-credit { margin: 4px 0 0; font-size: 10px; color: var(--muted); letter-spacing: .06em; }
+.person.is-on b { color: var(--amber); }
+.target { overflow: auto; min-height: 0; }
+.target-readings { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
+.target-readings .reading b { font-size: 30px; }
+
+@media (max-width: 900px) and (orientation: portrait), (max-width: 640px) {
+  .radar-holo { height: min(90vw, 460px); padding-top: 0; }
+  .views { order: 2; }
+  .view-tab { padding: 0 12px; }
+}
+@media (max-width: 640px) {
+  .top-right { margin-left: auto; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .radar-holo { grid-row: 2 / span 2; }
+  .app[data-view="radar"] .scenes-panel { grid-column: 2; grid-row: 2; padding: 6px 8px; }
+  .app[data-view="radar"] .devices-panel { grid-column: 2; grid-row: 3; transform: none; }
+  .people-list { grid-auto-columns: minmax(96px, 1fr); }
+  .target-readings { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .target-readings .reading b { font-size: 20px; }
+  .radar-credit { display: none; }
+  .view-tab { min-height: 26px; padding: 0 10px; font-size: 13px; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }

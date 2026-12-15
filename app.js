@@ -1,9 +1,10 @@
-import { KINDS, VACUUM_STATUS, LAUNDRY_STATE } from './home-model.js?v=4';
-import { ICONS } from './icons.js?v=4';
-import { setupNav } from './nav.js?v=4';
-import { sfx } from './sfx.js?v=4';
-import { createMockHome } from './mock-home.js?v=4';
-import { createVaultHome } from './vault-home.js?v=4';
+import { KINDS, VACUUM_STATUS, LAUNDRY_STATE } from './home-model.js?v=5';
+import { ICONS } from './icons.js?v=5';
+import { setupNav } from './nav.js?v=5';
+import { sfx } from './sfx.js?v=5';
+import { createMockHome } from './mock-home.js?v=5';
+import { createVaultHome } from './vault-home.js?v=5';
+import { createRadar, formatDist, ago } from './radar.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -417,17 +418,165 @@ holoView.addEventListener('dblclick', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (ui.sheetId) return;
+  if (ui.view === 'radar') {
+    if (e.key === '[') radarZoom(-1);
+    if (e.key === ']') radarZoom(1);
+    return;
+  }
   if (e.key === '[') setTurn(turn - 30, true);
   if (e.key === ']') setTurn(turn + 30, true);
 });
 
+// ---------- 雷達 ----------
+const radar = createRadar({ view: $('radar-view'), plane: $('radar-plane'), canvas: $('radar-map'), tags: $('radar-tags'), source });
+const TRACK_POLL_MS = source.live ? 10000 : 3000;
+let track = null;
+let trackTimer = null;
+let trackLoading = false;
+let lastSeen = {}; // 人 → 上次看到的回報時間，新位置進來響一聲
+
+function radarZoom(d) {
+  if (radar.zoomBy(d)) { sfx.move(); renderTarget(); }
+}
+
+function renderPeople() {
+  const people = (track && track.people) || [];
+  if (!people.length) {
+    $('people').innerHTML = `<p class="devices-empty">${track ? '還沒收到任何人的位置。' : '讀取中…'}</p>`;
+    return;
+  }
+  $('people').innerHTML = people.map((p, i) => `
+    <button class="row scene person ${p.id === radar.followId ? 'is-on' : ''}" data-nav ${i === 0 ? 'data-nav-start' : ''} data-nav-id="person-${esc(p.id)}" data-act="follow" data-id="${esc(p.id)}" aria-pressed="${p.id === radar.followId}">
+      <span class="code">${esc(p.tid || pad2(i + 1))}</span>
+      <span class="scene-text"><b>${esc(p.name)}</b><span>${p.fromHome != null ? `離家 ${formatDist(p.fromHome)} ・ ` : ''}${ago(p.tst, track.now)}</span></span>
+    </button>`).join('');
+}
+
+function renderTarget() {
+  const people = (track && track.people) || [];
+  const p = people.find((x) => x.id === radar.followId);
+  $('target-code').textContent = `Z${radar.zoom}`;
+  const zoomRow = `
+    <div class="ctl"><span class="ctl-label">比例</span><div class="seg">
+      <button data-nav data-nav-id="radar-out" data-act="radar-zoom" data-delta="-1">縮小</button>
+      <button data-nav data-nav-id="radar-in" data-act="radar-zoom" data-delta="1">放大</button>
+      <button data-nav data-nav-id="radar-center" data-act="radar-center" ${radar.detached ? '' : 'disabled'}>回到目標</button>
+    </div></div>`;
+  if (!p) {
+    $('target-title').textContent = '目標';
+    $('target').innerHTML = `${zoomRow}
+      <p class="note">手機裝 OwnTracks，掃家裡電腦上的設定 QR Code（owntracks-…-qr.local.png），位置就會開始回報到這裡。</p>`;
+    return;
+  }
+  $('target-title').textContent = p.name;
+  const readings = [
+    { label: '離家', value: p.fromHome != null ? formatDist(p.fromHome) : '—' },
+    { label: '速度', value: p.vel != null ? `${Math.round(p.vel)} km/h` : '—' },
+    { label: '電量', value: p.batt != null ? `${Math.round(p.batt)}%` : '—', max: p.batt },
+    { label: '誤差', value: p.acc != null ? `±${Math.round(p.acc)} m` : '—' },
+  ];
+  $('target').innerHTML = `
+    <div class="readings target-readings">${readings.map((r) => `
+      <div class="reading"><b>${esc(r.value)}</b><span>${esc(r.label)}</span>${r.max != null ? meter(r.max, 100) : ''}</div>`).join('')}</div>
+    <p class="sheet-sub">最後回報：${esc(ago(p.tst, track.now))}</p>
+    ${zoomRow}
+    <div class="ctl"><button class="act" data-nav data-nav-id="radar-sethome" data-act="radar-sethome" data-id="${esc(p.id)}">把這裡設為家</button></div>`;
+}
+
+function renderRadar() {
+  keepFocus(() => { renderPeople(); renderTarget(); });
+}
+
+async function refreshTrack() {
+  if (trackLoading || document.hidden || ui.view !== 'radar') return;
+  trackLoading = true;
+  try {
+    track = await source.track();
+    for (const p of track.people) {
+      if (lastSeen[p.id] && p.tst > lastSeen[p.id]) sfx.move();
+      lastSeen[p.id] = p.tst;
+    }
+    radar.setData(track);
+    renderRadar();
+  } catch (e) {
+    if (!track) $('people').innerHTML = `<p class="devices-empty">${esc(e.message || '讀不到位置')}</p>`;
+  } finally {
+    trackLoading = false;
+  }
+}
+
+function setView(view) {
+  ui.view = view === 'radar' ? 'radar' : 'home';
+  localStorage.setItem('smarthome.view', ui.view);
+  $('app').dataset.view = ui.view;
+  document.querySelectorAll('.view-tab').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === ui.view)));
+  clearInterval(trackTimer);
+  if (ui.view === 'radar') {
+    radar.start();
+    renderRadar();
+    refreshTrack();
+    trackTimer = setInterval(refreshTrack, TRACK_POLL_MS);
+  } else {
+    radar.stop();
+  }
+}
+
+function cyclePerson(dir) {
+  const people = (track && track.people) || [];
+  if (!people.length) return;
+  const i = people.findIndex((p) => p.id === radar.followId);
+  radar.follow(people[(i + dir + people.length) % people.length].id);
+  sfx.move();
+  renderRadar();
+}
+
+document.addEventListener('click', async (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el || el.disabled || el.classList.contains('is-busy')) return;
+  const act = el.dataset.act;
+  if (act === 'view') { setView(el.dataset.id); return; }
+  if (act === 'follow') { radar.follow(el.dataset.id); renderRadar(); return; }
+  if (act === 'radar-zoom') { radarZoom(Number(el.dataset.delta)); return; }
+  if (act === 'radar-center') { radar.recenter(); renderRadar(); return; }
+  if (act === 'radar-sethome') {
+    el.classList.add('is-busy');
+    try {
+      await source.setHome(el.dataset.id);
+      toast('已把目前位置設為家');
+      await refreshTrack();
+    } catch (err) {
+      toast(err.message || '沒有設定成功', true);
+    }
+    el.classList.remove('is-busy');
+  }
+});
+// 拖過地圖後「回到目標」要能按
+$('radar-view').addEventListener('pointerup', () => setTimeout(renderRadar, 0));
+
+let zoomAcc = 0; // 右搖桿／扳機在雷達頁是縮放：累積到一定量才跳一級
 setupNav({
   scope: () => (ui.sheetId ? $('sheet') : $('app')),
-  onBack: () => { if (!closeSheet() && ui.room !== 'all') { ui.room = 'all'; sfx.back(); renderAll(); } },
-  onShoulder: shoulder,
+  onBack: () => {
+    if (closeSheet()) return;
+    if (ui.view === 'radar') {
+      if (radar.detached) { radar.recenter(); renderRadar(); sfx.back(); } else { setView('home'); sfx.back(); }
+      return;
+    }
+    if (ui.room !== 'all') { ui.room = 'all'; sfx.back(); renderAll(); }
+  },
+  onShoulder: (d) => (ui.view === 'radar' ? cyclePerson(d) : shoulder(d)),
   onMove: () => sfx.move(),
-  onTurn: (deg) => { if (!ui.sheetId) setTurn(turn + deg); },
-  onTurnReset: () => { if (!ui.sheetId) setTurn(DEFAULT_TURN, true); },
+  onTurn: (deg) => {
+    if (ui.sheetId) return;
+    if (ui.view !== 'radar') { setTurn(turn + deg); return; }
+    zoomAcc += deg;
+    if (Math.abs(zoomAcc) > 45) { radarZoom(zoomAcc > 0 ? 1 : -1); zoomAcc = 0; }
+  },
+  onTurnReset: () => {
+    if (ui.sheetId) return;
+    if (ui.view === 'radar') { radar.recenter(); renderRadar(); } else setTurn(DEFAULT_TURN, true);
+  },
+  onView: () => { if (!ui.sheetId) { setView(ui.view === 'radar' ? 'home' : 'radar'); sfx.select(); } },
   hintEl: $('pad-hint'),
 });
 
@@ -469,6 +618,8 @@ async function start() {
   // 用計時器不用 requestAnimationFrame：分頁在背景時後者不會跑，畫面會一直倒著。
   getComputedStyle($('plan')).transform;
   setTimeout(() => $('app').classList.remove('is-booting'), 60);
+  setView(localStorage.getItem('smarthome.view') || 'home');
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshTrack(); });
   if (source.live) {
     setInterval(refresh, POLL_MS);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });

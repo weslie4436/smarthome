@@ -62,11 +62,48 @@ function apply(device, change) {
   Object.assign(s, change);
 }
 
+// 雷達示範：兩個人在公開地標附近（台北車站一帶），一個繞圈走、一個在家。不是任何人的真實位置。
+const DEMO_HOME = { lat: 25.0452, lon: 121.5149 };
+function demoWalker(t) {
+  const a = (t / 240) * Math.PI * 2; // 四分鐘繞一圈
+  return { lat: 25.0478 + Math.sin(a) * 0.0042, lon: 121.517 + Math.cos(a) * 0.0055, cog: ((Math.atan2(Math.cos(a) * 0.0042, -Math.sin(a) * 0.0055) * 180) / Math.PI + 360) % 360 };
+}
+function demoTrack(home) {
+  const now = Date.now() / 1000;
+  const p = demoWalker(now);
+  const trail = [];
+  for (let s = 90; s >= 0; s -= 6) { const q = demoWalker(now - s); trail.push([q.lat, q.lon, Math.round(now - s)]); }
+  const people = [
+    { id: 'demo/a', name: '成員 A', tid: 'A', lat: p.lat, lon: p.lon, tst: Math.round(now - 20), acc: 18, batt: 76, vel: 5, cog: p.cog, trail },
+    { id: 'demo/b', name: '成員 B', tid: 'B', lat: home.lat + 0.00008, lon: home.lon - 0.0001, tst: Math.round(now - 600), acc: 25, batt: 41, vel: 0, cog: null, trail: [] },
+  ];
+  for (const x of people) x.fromHome = Math.round(Math.hypot((x.lat - home.lat) * 111000, (x.lon - home.lon) * 101000));
+  return { home: { ...home }, people, now: Math.round(now) };
+}
+
 export function createMockHome() {
   const home = clone(HOME);
   const find = (id) => home.devices.find((d) => d.id === id);
+  let radarHome = { ...DEMO_HOME };
   return {
     label: '示範資料',
+    async track() {
+      await wait(200);
+      return demoTrack(radarHome);
+    },
+    async setHome(person) {
+      await wait(300);
+      const p = demoTrack(radarHome).people.find((x) => x.id === person);
+      if (!p) throw new Error('找不到這個人');
+      radarHome = { lat: p.lat, lon: p.lon };
+      return { home: radarHome };
+    },
+    // 示範模式沒有家裡服務，直接向公開底圖拿（位置是公開地標，不涉及隱私）
+    async tile(z, x, y) {
+      const res = await fetch(`https://tile.openstreetmap.org/${z}/${x}/${y}.png`);
+      if (!res.ok) throw new Error(`圖塊 ${res.status}`);
+      return res.blob();
+    },
     async load() {
       await wait(350);
       return clone(home);

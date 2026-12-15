@@ -5,7 +5,7 @@
 const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const PAD_KEY = 'smarthome.padConfirm';
 
-export function setupNav({ scope, onBack, onShoulder, onMove = () => {}, hintEl }) {
+export function setupNav({ scope, onBack, onShoulder, onMove = () => {}, onTurn = () => {}, onTurnReset = () => {}, hintEl }) {
   let usingPad = false;
 
   function candidates() {
@@ -106,12 +106,13 @@ export function setupNav({ scope, onBack, onShoulder, onMove = () => {}, hintEl 
   let confirmBtn = localStorage.getItem(PAD_KEY) === 'right' ? 1 : 0;
   const prev = {};
   const held = { dir: null, since: 0, last: 0 };
+  let lastPoll = 0;
 
   function renderHint() {
     if (!usingPad) { hintEl.hidden = true; return; }
     const ok = confirmBtn === 0 ? '下' : '右';
     const back = confirmBtn === 0 ? '右' : '下';
-    hintEl.innerHTML = `<span><kbd>${ok}</kbd>確認</span><span><kbd>${back}</kbd>返回</span><span><kbd>L/R</kbd>換房間</span><span><kbd>Select</kbd>對調</span>`;
+    hintEl.innerHTML = `<span><kbd>${ok}</kbd>確認</span><span><kbd>${back}</kbd>返回</span><span><kbd>L/R</kbd>換房間</span><span><kbd>右搖桿</kbd>轉動</span><span><kbd>Select</kbd>對調</span>`;
     hintEl.hidden = false;
   }
 
@@ -125,6 +126,13 @@ export function setupNav({ scope, onBack, onShoulder, onMove = () => {}, hintEl 
       if (edge(confirmBtn === 0 ? 1 : 0)) onBack();
       if (edge(4)) onShoulder(-1);
       if (edge(5)) onShoulder(1);
+      if (edge(11)) onTurnReset(); // 按下右搖桿：回到預設角度
+      // 右搖桿左右或 L2／R2 扳機：連續轉動平面圖
+      const dt = Math.min(50, lastPoll ? t - lastPoll : 16);
+      const rx = gp.axes[2] || 0;
+      let spin = Math.abs(rx) > 0.25 ? rx : 0;
+      spin += ((gp.buttons[7] && gp.buttons[7].value) || 0) - ((gp.buttons[6] && gp.buttons[6].value) || 0);
+      if (spin) onTurn(spin * dt * 0.15);
       if (edge(8)) {
         confirmBtn = confirmBtn === 0 ? 1 : 0;
         localStorage.setItem(PAD_KEY, confirmBtn === 0 ? 'bottom' : 'right');
@@ -146,6 +154,7 @@ export function setupNav({ scope, onBack, onShoulder, onMove = () => {}, hintEl 
       }
       break; // 只看第一支手把
     }
+    lastPoll = t;
     if (usingPad) requestAnimationFrame(poll);
   }
 

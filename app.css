@@ -191,7 +191,10 @@ button:disabled { cursor: default; }
   width: min(540px, 82%);
   display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-auto-rows: 132px;
   transform-style: preserve-3d;
-  transform: rotateX(57deg) rotateZ(-38deg);
+  /* --turn：平面圖轉到的角度（拖曳／右搖桿會改）；標籤用相反角度轉回正面 */
+  --turn: -38deg;
+  --lift: 64px;
+  transform: rotateX(57deg) rotateZ(var(--turn));
   transition: transform .9s var(--ease);
 }
 .room { position: relative; transform-style: preserve-3d; }
@@ -220,15 +223,15 @@ button:disabled { cursor: default; }
 /* 懸浮標籤：抬到牆頂上方，再反轉回正面對著人 */
 .room-tag {
   position: absolute; left: 50%; top: 50%;
-  transform: translate(-50%, -50%) translateZ(64px) rotateZ(38deg) rotateX(-57deg);
+  transform: translate(-50%, -50%) translateZ(var(--lift)) rotateZ(calc(-1 * var(--turn))) rotateX(-57deg);
   pointer-events: none; white-space: nowrap; text-align: left;
   padding: 4px 9px 5px; background: rgba(7, 11, 12, 0.72); border-left: 2px solid var(--holo);
   transition: border-color .2s;
 }
 .room-stem {
-  position: absolute; left: 50%; top: 50%; width: 1px; height: 64px; pointer-events: none;
+  position: absolute; left: 50%; top: 50%; width: 1px; height: var(--lift); pointer-events: none;
   background: linear-gradient(to top, rgba(143, 230, 224, .8), rgba(143, 230, 224, 0));
-  transform-origin: top; transform: rotateX(90deg);
+  transform-origin: top; transform: rotateX(90deg) rotateY(calc(-1 * var(--turn)));
 }
 .room-name { display: block; font-size: 14px; font-weight: 600; color: var(--hot); letter-spacing: 0.16em; }
 .room-climate { display: flex; align-items: baseline; gap: 8px; font-family: var(--num); }
@@ -368,7 +371,10 @@ button:disabled { cursor: default; }
 /* ---------- 開機：面板滑入、牆從地板長出來 ---------- */
 .app.is-booting .scenes-panel { opacity: 0; transform: rotateY(40deg) translateX(-30px); }
 .app.is-booting .devices-panel { opacity: 0; transform: rotateY(-40deg) translateX(30px); }
-.app.is-booting .plan { transform: rotateX(80deg) rotateZ(-60deg) scale(.7); }
+.app.is-booting .plan { transform: rotateX(80deg) rotateZ(calc(var(--turn) - 22deg)) scale(.7); }
+.plan.is-turning { transition: none; }
+.holo-view { touch-action: pan-y; cursor: grab; }
+.holo-view.is-dragging { cursor: grabbing; }
 .app.is-booting .wall.n, .app.is-booting .wall.s { height: 0; }
 .app.is-booting .wall.w, .app.is-booting .wall.e { width: 0; }
 .app.is-booting .room-tag, .app.is-booting .room-stem { opacity: 0; }
@@ -384,8 +390,8 @@ button:disabled { cursor: default; }
   .scenes-panel { order: 2; }
   .devices-panel { order: 3; }
   .plan { width: min(360px, 88%); grid-auto-rows: 104px; }
-  .room-tag { padding: 3px 7px 4px; transform: translate(-50%, -50%) translateZ(44px) rotateZ(38deg) rotateX(-57deg); }
-  .room-stem { height: 44px; }
+  .plan { --lift: 44px; }
+  .room-tag { padding: 3px 7px 4px; }
   .scene-list { scrollbar-width: none; }
   .room-temp { font-size: 20px; }
   .room-hum { font-size: 13px; }
@@ -423,8 +429,8 @@ button:disabled { cursor: default; }
   .scene { justify-content: center; padding: 4px 4px; }
   .devices-panel { grid-column: 2; grid-row: 2 / span 2; transform: rotateY(-8deg); }
   .plan { width: min(280px, 70%); grid-auto-rows: 70px; }
-  .room-tag { padding: 2px 6px 3px; transform: translate(-50%, -50%) translateZ(46px) rotateZ(38deg) rotateX(-57deg); }
-  .room-stem { height: 46px; }
+  .plan { --lift: 46px; }
+  .room-tag { padding: 2px 6px 3px; }
   .room-temp { font-size: 18px; }
   .room-hum { font-size: 12px; }
   .room-name { font-size: 11px; }

@@ -1,9 +1,9 @@
-import { KINDS, VACUUM_STATUS, LAUNDRY_STATE } from './home-model.js?v=3';
-import { ICONS } from './icons.js?v=3';
-import { setupNav } from './nav.js?v=3';
-import { sfx } from './sfx.js?v=3';
-import { createMockHome } from './mock-home.js?v=3';
-import { createVaultHome } from './vault-home.js?v=3';
+import { KINDS, VACUUM_STATUS, LAUNDRY_STATE } from './home-model.js?v=4';
+import { ICONS } from './icons.js?v=4';
+import { setupNav } from './nav.js?v=4';
+import { sfx } from './sfx.js?v=4';
+import { createMockHome } from './mock-home.js?v=4';
+import { createVaultHome } from './vault-home.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -358,11 +358,76 @@ function shoulder(dir) {
   if (tile && document.querySelector('.nav-focus')) { tile.focus({ preventScroll: true }); tile.classList.add('nav-focus'); }
 }
 
+// ---------- 轉動平面圖 ----------
+// 角度存在這台裝置；拖曳、右搖桿、[ ] 鍵都只改 CSS 變數 --turn，房間與標籤跟著轉。
+const TURN_STORE = 'smarthome.planTurn';
+const DEFAULT_TURN = -38;
+const savedTurn = localStorage.getItem(TURN_STORE);
+let turn = savedTurn !== null && Number.isFinite(Number(savedTurn)) ? Number(savedTurn) : DEFAULT_TURN;
+let saveTimer;
+
+function setTurn(value, animate = false) {
+  turn = value;
+  $('plan').classList.toggle('is-turning', !animate);
+  $('plan').style.setProperty('--turn', `${turn}deg`);
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const norm = ((Math.round(turn) % 360) + 540) % 360 - 180;
+    localStorage.setItem(TURN_STORE, String(norm));
+  }, 400);
+}
+setTurn(turn, true);
+
+const holoView = document.querySelector('.holo-view');
+let drag = null;
+let swallowClick = false;
+holoView.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  drag = { x: e.clientX, y: e.clientY, start: turn, id: e.pointerId, moved: false };
+});
+holoView.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x;
+  if (!drag.moved) {
+    if (Math.abs(dx) < 8) return;
+    // 上下滑比較多＝想捲頁面，不轉
+    if (Math.abs(e.clientY - drag.y) > Math.abs(dx)) { drag = null; return; }
+    drag.moved = true;
+    holoView.setPointerCapture(e.pointerId);
+    holoView.classList.add('is-dragging');
+  }
+  setTurn(drag.start + dx * 0.45);
+});
+function endDrag() {
+  if (!drag) return;
+  if (drag.moved) {
+    swallowClick = true; // 拖完放手不要順便點到房間
+    setTimeout(() => { swallowClick = false; }, 0);
+    holoView.classList.remove('is-dragging');
+  }
+  drag = null;
+}
+holoView.addEventListener('pointerup', endDrag);
+holoView.addEventListener('pointercancel', endDrag);
+holoView.addEventListener('click', (e) => {
+  if (swallowClick) { e.stopPropagation(); e.preventDefault(); swallowClick = false; }
+}, true);
+holoView.addEventListener('dblclick', (e) => {
+  if (!e.target.closest('[data-act]')) setTurn(DEFAULT_TURN, true);
+});
+document.addEventListener('keydown', (e) => {
+  if (ui.sheetId) return;
+  if (e.key === '[') setTurn(turn - 30, true);
+  if (e.key === ']') setTurn(turn + 30, true);
+});
+
 setupNav({
   scope: () => (ui.sheetId ? $('sheet') : $('app')),
   onBack: () => { if (!closeSheet() && ui.room !== 'all') { ui.room = 'all'; sfx.back(); renderAll(); } },
   onShoulder: shoulder,
   onMove: () => sfx.move(),
+  onTurn: (deg) => { if (!ui.sheetId) setTurn(turn + deg); },
+  onTurnReset: () => { if (!ui.sheetId) setTurn(DEFAULT_TURN, true); },
   hintEl: $('pad-hint'),
 });
 

@@ -1,1 +1,1 @@
-window.VAULT_ORIGIN = "https://pichunter-chains-highway-wood.trycloudflare.com";
+window.VAULT_ORIGIN = "https://depot-anchor-disclosure-fiber.trycloudflare.com";

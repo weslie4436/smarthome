@@ -1,1 +1,1 @@
-window.VAULT_ORIGIN = "https://depot-anchor-disclosure-fiber.trycloudflare.com";
+window.VAULT_ORIGIN = "https://simon-tribes-cups-flu.trycloudflare.com";
